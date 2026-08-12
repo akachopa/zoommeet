@@ -1,0 +1,320 @@
+// TDA Meeting Center - Database Schema
+// MVP: SQLite for local/dev; switch provider to postgresql for production
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String   @id @default(cuid())
+  externalId     String?  @unique // TDA SSO user id
+  email          String   @unique
+  name           String
+  phone          String?
+  role           String   @default("PELAYAN_DAERAH") // SUPER_ADMIN, ADMIN_MEETING, PELAYAN_PUSAT, PELAYAN_WILAYAH, PELAYAN_DAERAH
+  organizationId String?
+  timezone       String   @default("Asia/Jakarta")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization       Organization?      @relation(fields: [organizationId], references: [id])
+  meetingsAsPic      Meeting[]           @relation("MeetingPic")
+  meetingsCreated    Meeting[]           @relation("MeetingCreator")
+  meetingsApproved   Meeting[]           @relation("MeetingApprover")
+  approvals          MeetingApproval[]
+  auditLogs          AuditLog[]
+  notifications      MeetingNotification[]
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  externalId String? @unique // TDA Platform org id
+  name      String
+  code      String?  @unique
+  type      String   // pusat, direktorat, wilayah, daerah, program, lainnya
+  parentId  String?
+  regionCode String?
+  timezone  String   @default("Asia/Jakarta")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   Organization?  @relation("OrgHierarchy", fields: [parentId], references: [id])
+  children Organization[] @relation("OrgHierarchy")
+  users    User[]
+  meetings Meeting[]
+  quotas   MeetingQuota[]
+}
+
+model MeetingResource {
+  id           String   @id @default(cuid())
+  name         String
+  zoomUserId   String   // Zoom user id or email for API
+  zoomEmail    String
+  capacity     Int      @default(100)
+  licenseType  String   @default("PRO") // BASIC, PRO, BUSINESS, WEBINAR
+  status       String   @default("ACTIVE") // ACTIVE, MAINTENANCE, DISABLED
+  priority     Int      @default(50)
+  dailyLimit   Int?
+  monthlyLimit Int?
+  features     String   @default("[]") // JSON array
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  meetings     Meeting[]
+  allocations  MeetingResourceAllocation[]
+}
+
+model Meeting {
+  id        String  @id @default(cuid())
+  uuid      String  @unique @default(cuid())
+  requestId String? @unique
+  slug      String?
+
+  title              String
+  agenda             String?
+  organizationId     String?
+  organizationType   String?
+  picUserId          String?
+  meetingType        String  @default("Rapat") // Internal, Koordinasi, Pelatihan, Webinar, Sharing, Rapat, Lainnya
+
+  startAt            DateTime
+  endAt              DateTime
+  durationMinutes    Int
+  timezone           String   @default("Asia/Jakarta")
+  estimatedParticipants Int   @default(10)
+
+  resourceId         String?
+
+  zoomMeetingId      String?
+  zoomUuid           String?
+  zoomHostId         String?
+  zoomHostEmail      String?
+  zoomJoinUrl        String?
+  zoomStartUrlEncrypted String?
+  zoomPasscodeEncrypted String?
+  zoomStatus         String?  // PENDING_CREATION, CREATED, FAILED
+
+  status             String   @default("DRAFT")
+  // DRAFT, PENDING, APPROVED, SCHEDULED, STARTED, ENDED, CANCELLED, REJECTED, FAILED
+
+  approvedById       String?
+  approvedAt         DateTime?
+  rejectionReason    String?
+  cancelReason       String?
+
+  startedAt          DateTime?
+  endedAt            DateTime?
+
+  waitingRoom        Boolean  @default(true)
+  registrationRequired Boolean @default(false)
+  recordingEnabled   Boolean  @default(false)
+  notes              String?
+  recurrenceRule     String?  // JSON
+  idempotencyKey     String?  @unique
+
+  createdById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  deletedAt          DateTime?
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  pic          User?         @relation("MeetingPic", fields: [picUserId], references: [id])
+  createdBy    User?         @relation("MeetingCreator", fields: [createdById], references: [id])
+  approvedBy   User?         @relation("MeetingApprover", fields: [approvedById], references: [id])
+  resource     MeetingResource? @relation(fields: [resourceId], references: [id])
+
+  allocations  MeetingResourceAllocation[]
+  approvals    MeetingApproval[]
+  reminders    MeetingReminder[]
+  notifications MeetingNotification[]
+  participants MeetingParticipant[]
+  recordings   MeetingRecording[]
+}
+
+model MeetingResourceAllocation {
+  id            String   @id @default(cuid())
+  meetingId     String
+  resourceId    String
+  startAt       DateTime
+  endAt         DateTime
+  bufferStartAt DateTime
+  bufferEndAt   DateTime
+  status        String   @default("ACTIVE") // ACTIVE, RELEASED, SUPERSEDED
+  createdAt     DateTime @default(now())
+
+  meeting  Meeting         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  resource MeetingResource @relation(fields: [resourceId], references: [id])
+
+  @@index([resourceId, startAt, endAt, status])
+  @@index([meetingId])
+}
+
+model MeetingApproval {
+  id         String   @id @default(cuid())
+  meetingId  String
+  reviewerId String?
+  status     String   // PENDING, APPROVED, REJECTED
+  comment    String?
+  decidedAt  DateTime?
+  createdAt  DateTime @default(now())
+
+  meeting  Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  reviewer User?   @relation(fields: [reviewerId], references: [id])
+}
+
+model MeetingQuota {
+  id              String   @id @default(cuid())
+  organizationId  String?
+  userId          String?
+  meetingType     String?
+  period          String   @default("MONTHLY") // MONTHLY, YEARLY
+  maxMeetings     Int?
+  maxHours        Float?
+  maxDurationMinutes Int?
+  year            Int
+  month           Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+}
+
+model MeetingPolicy {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  rules       String   // JSON rules
+  isActive    Boolean  @default(true)
+  priority    Int      @default(100)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model MeetingReminder {
+  id          String   @id @default(cuid())
+  meetingId   String
+  type        String   // 24h, 1h, 10m
+  scheduledAt DateTime
+  sentAt      DateTime?
+  status      String   @default("PENDING") // PENDING, SENT, CANCELLED, FAILED
+  jobKey      String?  @unique
+  createdAt   DateTime @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+}
+
+model MeetingNotification {
+  id        String   @id @default(cuid())
+  meetingId String?
+  userId    String?
+  channel   String   // IN_APP, EMAIL, WHATSAPP, PUSH
+  event     String
+  title     String
+  body      String
+  status    String   @default("PENDING") // PENDING, SENT, FAILED
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+
+  meeting Meeting? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  user    User?    @relation(fields: [userId], references: [id])
+}
+
+model MeetingParticipant {
+  id              String   @id @default(cuid())
+  meetingId       String
+  participantName String
+  participantEmail String?
+  joinTime        DateTime?
+  leaveTime       DateTime?
+  durationSeconds Int?
+  createdAt       DateTime @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId])
+}
+
+model MeetingRecording {
+  id            String   @id @default(cuid())
+  meetingId     String
+  recordingId   String?
+  recordingType String?
+  fileSize      Int?
+  playUrl       String?
+  downloadUrl   String?
+  createdAt     DateTime @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+}
+
+model ZoomWebhookEvent {
+  id          String   @id @default(cuid())
+  eventId     String?  @unique
+  eventType   String
+  payload     String
+  processedAt DateTime?
+  status      String   @default("PENDING") // PENDING, PROCESSED, FAILED, DUPLICATE
+  errorMessage String?
+  createdAt   DateTime @default(now())
+
+  @@index([eventType, createdAt])
+}
+
+model IntegrationLog {
+  id           String   @id @default(cuid())
+  endpoint     String
+  method       String
+  meetingId    String?
+  responseCode Int?
+  durationMs   Int?
+  status       String   // SUCCESS, ERROR
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entity     String
+  entityId   String?
+  oldValue   String?
+  newValue   String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model InvitationTemplate {
+  id        String   @id @default(cuid())
+  name      String
+  template  String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}

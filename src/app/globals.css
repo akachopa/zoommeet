@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+:root {
+  --tda-ink: #0f2a24;
+  --tda-forest: #1a5c4a;
+  --tda-leaf: #2f8f72;
+  --tda-mint: #b8e6d5;
+  --tda-sand: #f3efe6;
+  --tda-coral: #e36a4a;
+  --tda-sky: #e8f4f0;
+  --tda-line: #d5e4de;
+  --background: #f7faf8;
+  --foreground: #0f2a24;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-tda-ink: var(--tda-ink);
+  --color-tda-forest: var(--tda-forest);
+  --color-tda-leaf: var(--tda-leaf);
+  --color-tda-mint: var(--tda-mint);
+  --color-tda-sand: var(--tda-sand);
+  --color-tda-coral: var(--tda-coral);
+  --color-tda-sky: var(--tda-sky);
+  --color-tda-line: var(--tda-line);
+  --font-sans: var(--font-plus-jakarta);
+  --font-display: var(--font-sora);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(184, 230, 213, 0.55), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(227, 106, 74, 0.12), transparent 45%),
+    linear-gradient(180deg, #f7faf8 0%, #eef6f2 100%);
+  color: var(--foreground);
+  font-family: var(--font-plus-jakarta), "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-sora), "Segoe UI", sans-serif;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.55s ease-out both;
+}
+
+.animate-rise-delay {
+  animation: rise-in 0.7s ease-out 0.12s both;
+}
+
+.animate-cta {
+  animation: soft-pulse 2.8s ease-in-out infinite;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.safe-bottom {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
