@@ -43,6 +43,15 @@ yarn-error.log*
 # prisma generated client
 /src/generated/
 
+# local agent skill caches
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+AGENTS.md
+CLAUDE.md
+
+
 # vercel
 .vercel
 
